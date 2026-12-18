@@ -34,8 +34,8 @@ body{
   background:radial-gradient(circle at 50% 0%,#f7efe5 0%,var(--bg) 70%);
   color:var(--ui);
   font:13.5px/1.44 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;
-  overflow-x:hidden;padding:8px 0 12px;
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  overflow-x:hidden;overflow-y:auto;padding:8px 0 12px;
 }
 @media (prefers-color-scheme:dark){
   body{background:radial-gradient(circle at 50% 0%,#261d17 0%,var(--bg) 70%)}
@@ -43,6 +43,8 @@ body{
 button,select,.chip,.opt,.toc-item{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 canvas.scene,canvas.plot{contain:layout paint;max-width:100%}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+:focus-visible{outline:3px solid #0f6b66;outline-offset:2px}
+.in:focus-visible{outline-offset:-3px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 
 /* Splash */
@@ -60,8 +62,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* Book Stage & 3D Leaves */
-#stage{perspective:2000px;touch-action:pan-y;padding:4px 0}
-#book{position:relative;width:var(--w);height:var(--h);transform-style:preserve-3d;transition:width .48s cubic-bezier(.4,.1,.2,1)}
+#stage{perspective:2000px;touch-action:pan-y;padding:4px 0;flex:0 0 auto;margin:auto}
+#book{position:relative;width:var(--w);height:var(--h);min-height:280px;transform-style:preserve-3d;transition:width .48s cubic-bezier(.4,.1,.2,1)}
 .leaf{
   position:absolute;top:0;right:0;width:var(--pw);height:var(--h);
   transform-origin:left center;transform-style:preserve-3d;
@@ -85,8 +87,20 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   .face{box-shadow:inset 8px 0 12px -12px #0004,0 0 0 1px var(--line-muted)}
 }
 .pg{height:100%;position:relative}
-.in{height:100%;overflow-y:auto;padding:15px 16px 30px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#d9a17c transparent}
-.pg:has(.num) .in{height:calc(100% - 24px);padding-bottom:10px}
+/* Each page body is a bounded scroll viewport. Absolute positioning avoids
+   percentage-height collapse inside the 3D back face (notably page 1). */
+.pg>.in{position:absolute;inset:0;height:auto;min-height:0;max-height:100%;overflow-x:hidden;overflow-y:auto;padding:15px 16px 30px;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#d9a17c transparent;}
+.pg:has(.num)>.in{inset:0 0 24px 0;height:auto;padding-bottom:10px;}
+/* Page 1 is the reverse of the cover leaf. Keep its content in a native,
+   touch-friendly scroll viewport while the 3D leaf is turned. */
+#book>.leaf:first-child>.face.back .pg>.in{
+  position:absolute;inset:0 0 24px 0;height:auto;max-height:none;
+  overflow-x:hidden;overflow-y:auto;touch-action:pan-y;pointer-events:auto;
+  overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;scrollbar-color:#d9a17c transparent;
+}
+/* A turned-away front face (e.g. the cover image) must not intercept wheel/touch meant for the page showing on the back. */
+.leaf.turned>.face.front{pointer-events:none}
 .num{position:absolute;bottom:4px;right:12px;font-size:11px;font-weight:700;color:var(--muted);background:var(--paper);padding:0 5px;border-radius:4px}
 .wm{
   position:absolute;bottom:5px;left:0;right:0;text-align:center;
@@ -100,7 +114,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   color:#efe7d0;
   box-shadow:inset 14px 0 0 #0004,9px 11px 0 -2px #d8c2ae,14px 20px 34px #081e2166;
 }
-.cover .in{padding:0;position:relative;overflow:hidden}
+.cover .pg>.in{position:absolute;inset:0;height:100%;min-height:0;padding:0;overflow:hidden;background:#0f3940}
 .cover-art{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;display:block;z-index:1}
 
 /* Typography */
@@ -419,6 +433,7 @@ P(`<span class="tag">10.1.1 &amp; 10.1.02 · Module Overview</span>
   <li><b>f)</b> Know the theory of dielectrics, principles and characteristics of capacitors</li>
   <li><b>g)</b> Work with analogue ac and dc meters</li>
 </ol>
+<div class="box teal"><b>Simulation note:</b> The animated labs are simplified teaching models designed to demonstrate relationships and trends. They are not calibrated instruments, full circuit simulators, or substitutes for supervised workshop measurements. Real component tolerances, temperature, losses, parasitic effects, and protection requirements may change practical results.</div>
 <h3>How to Use This Interactive Book</h3>
 <ul>
   <li><b>Orange Lab Cards:</b> Every unit has a lively animated lab. Drag sliders, switch modes, and watch real-time physical motion (electrons, ions, swinging meter needles, rotating generator coils, pulsing transformer flux).</li>
@@ -465,9 +480,14 @@ P(`<span class="tag">10.1.3 · Syllabus Summary</span>
 </div>
 `);
 
+/* Separate front-matter destinations in the navigation dropdown. */
+SECTIONS.push(["10.1.1 Introduction & General Objectives",1]);
+SECTIONS.push(["10.1.3 Module Summary & Time Allocation",2]);
+
 SEC("Table of Contents",`
 <span class="tag">Navigation</span>
 <h2>Table of Contents</h2>
+<div class="chip-row"><button type="button" class="chip" data-go="0">Return to Book Cover</button></div>
 <div class="toc-list">
   <button type="button" class="toc-item" data-go="1"><span><span class="code">10.1.1</span>Introduction &amp; General Objectives</span><span class="pgn">p. 1</span></button>
   <button type="button" class="toc-item" data-go="2"><span><span class="code">10.1.3</span>Module Summary &amp; Time Allocation</span><span class="pgn">p. 2</span></button>
@@ -507,12 +527,12 @@ SEC("10.1.01 Electrical Quantities",`
     <button type="button" data-era="4">1879 · Edison</button>
     <button type="button" data-era="5">1888 · Tesla</button>
   </div>
-  <div class="say" id="l0-say"><b>600 BCE · Thales of Miletus:</b> Rubbed amber (Greek: <i>elektron</i>) with fur and saw feathers cling—naming electricity for all time.</div>
+  <div class="say" id="l0-say"><b>c. 600 BCE · Thales of Miletus:</b> Described amber attracting light objects after rubbing. The modern word “electricity” was coined much later and derives from the Greek word <i>ēlektron</i> (amber).</div>
 </div>
 <div class="box"><b>What this unit builds:</b> Before wiring a circuit or sizing a transformer, you need the exact language of electricity—<b>SI units</b>, <b>prefixes</b>, <b>electrical quantities</b>, their <b>circuit symbols</b>, and how they show up in everyday life.</div>
 `,(root)=>{
   const ERAS=[
-    ["600 BCE · Thales of Miletus:","Rubbed amber (Greek: elektron) with fur and saw light feathers cling—giving electricity its name."],
+    ["c. 600 BCE · Thales of Miletus:","Described amber attracting light objects after rubbing. The word electricity was coined much later and derives from the Greek ēlektron (amber)."],
     ["1752 · Benjamin Franklin:","Proved lightning is an electrical discharge and introduced positive (+) and negative (−) charge convention."],
     ["1800 · Alessandro Volta:","Built the Voltaic Pile—the first chemical battery capable of delivering a steady, continuous current."],
     ["1831 · Michael Faraday:","Discovered electromagnetic induction: moving a magnet near a coil creates electricity—birthing generators & transformers!"],
@@ -2207,6 +2227,7 @@ P(`<span class="tag">10.1.04 · Interactive Lab 4D</span>
   <tr><td><b>Inductor (L)</b></td><td><i>L₁ + L₂</i></td><td><i>(L₁L₂)/(L₁+L₂)</i></td></tr>
   <tr><td><b>Capacitor (C)</b></td><td><b><i>(C₁C₂)/(C₁+C₂)</i></b></td><td><b><i>C₁ + C₂</i></b></td></tr>
 </table>
+<p class="note"><b>Inductor assumption:</b> The parallel-inductor formula above applies to ideal, uncoupled inductors. If coils are magnetically coupled, mutual inductance changes the equivalent inductance; polarity and dot convention must then be considered.</p>
 `,(root)=>{
   let sp="R",tp="ser";
   const cv=$(root,"#sp-cv");
@@ -2365,7 +2386,7 @@ P(`<span class="tag">10.1.04 · DC Circuit Theorems</span>
   <tr><td><b>Superposition</b><br><small>H. Helmholtz (1853)</small></td><td>In any linear multi-source network, total current/voltage = algebraic sum of each source acting alone (short other V-sources, open other I-sources).</td></tr>
   <tr><td><b>Thevenin's Theorem</b><br><small>L. Thévenin (1883)</small></td><td>Telegraph engineer who proved any linear 2-terminal circuit simplifies to one source <b>V<sub>th</sub></b> in series with <b>R<sub>th</sub></b>.</td></tr>
   <tr><td><b>Norton's Theorem</b><br><small>E. L. Norton (1926)</small></td><td>Bell Labs engineer who created the dual equivalent: current source <b>I<sub>N</sub> = V<sub>th</sub>/R<sub>th</sub></b> in parallel with <b>R<sub>N</sub> = R<sub>th</sub></b>.</td></tr>
-  <tr><td><b>Max Power Transfer</b><br><small>M. von Jacobi (1840)</small></td><td>Discovered for electric motors: load receives maximum power when <b>R<sub>L</sub> = R<sub>th</sub></b>, giving <i>P<sub>max</sub> = V<sub>th</sub>²/(4R<sub>th</sub>)</i> at <b>50% efficiency</b>.</td></tr>
+  <tr><td><b>Max Power Transfer</b><br><small>M. von Jacobi (1840)</small></td><td>For a linear resistive DC network, load power is maximum when <b>R<sub>L</sub> = R<sub>th</sub></b>, giving <i>P<sub>max</sub> = V<sub>th</sub>²/(4R<sub>th</sub>)</i>. In this idealized condition, efficiency is <b>50%</b> because equal power is dissipated in the source resistance and load. For AC networks, maximum power transfer requires conjugate impedance matching.</td></tr>
 </table>
 <div class="eq">Star–Delta: R<sub>A</sub> = (R<sub>ab</sub>R<sub>ac</sub>)/(R<sub>ab</sub>+R<sub>bc</sub>+R<sub>ca</sub>) &nbsp;|&nbsp; R<sub>ab</sub> = R<sub>A</sub>+R<sub>B</sub>+(R<sub>A</sub>R<sub>B</sub>)/R<sub>C</sub></div>
 `);
@@ -3470,7 +3491,7 @@ ${[
 SEC("10.1.07 AC Theory",`
 <span class="tag">10.1.07 · AC Theory (8 hrs)</span>
 <h2>1. Alternating Current &amp; Its Pioneers</h2>
-<p>In the late 1880s, the world faced the <b>“War of the Currents.”</b> Thomas Edison championed direct current (DC), which could only travel a mile or two through thick copper cables before voltage sagged too low to light a street lamp. <b>Nikola Tesla</b> and <b>George Westinghouse</b> proved that <b>alternating current (AC)</b>—whose voltage can be stepped up and down effortlessly with transformers—could carry power from distant waterfalls straight into every city home. Earlier, <b>Michael Faraday (1831)</b> discovered electromagnetic induction, <b>Hippolyte Pixii (1832)</b> built the first hand-cranked alternator, and <b>Charles Proteus Steinmetz (1893)</b> invented the phasor math engineers still use today.</p>
+<p>In the late 1880s, the world faced the <b>“War of the Currents.”</b> Thomas Edison championed direct-current (DC) distribution. Early low-voltage DC networks suffered substantial voltage drop and copper losses over long distances. <b>Nikola Tesla</b> and <b>George Westinghouse</b> advanced alternating-current (AC) systems, whose voltage could be stepped up for efficient transmission and stepped down for distribution using transformers. Earlier, <b>Michael Faraday (1831)</b> discovered electromagnetic induction, <b>Hippolyte Pixii (1832)</b> built an early hand-cranked alternator, and <b>Charles Proteus Steinmetz (1893)</b> helped establish the mathematical methods used to analyse AC circuits.</p>
 <div class="lab" id="lab7-intro">
   <div class="lab-head"><b>Lab 7A · AC vs DC Live Showcase</b><span class="lab-pill" id="l7a-pill">AC 50 Hz Slow-Mo</span></div>
   <div class="modes m3">
@@ -3484,8 +3505,8 @@ SEC("10.1.07 AC Theory",`
 <p style="font-size:11.6px"><b>Definition of AC:</b> An <b>alternating current (AC)</b> is an electric current that periodically reverses its direction and continuously changes its magnitude with time—typically following a smooth <b>sinusoidal waveform</b>.</p>
 <table style="font-size:11px">
   <tr><th>Characteristic</th><th>Direct Current (DC)</th><th>Alternating Current (AC)</th></tr>
-  <tr><td>Direction</td><td>Unidirectional (constant)</td><td>Reverses periodically (50×/s in Kenya)</td></tr>
-  <tr><td>Magnitude</td><td>Steady / constant</td><td>Varies continuously between +<i>I<sub>m</sub></i> and −<i>I<sub>m</sub></i></td></tr>
+  <tr><td>Direction</td><td>Unidirectional (does not reverse)</td><td>Reverses periodically (50 cycles/s in Kenya)</td></tr>
+  <tr><td>Magnitude</td><td>May be steady or time-varying</td><td>Varies periodically; sinusoidal in a typical AC supply</td></tr>
   <tr><td>Voltage step-up</td><td>Complex (DC–DC converters)</td><td>Simple, efficient via <b>transformers</b></td></tr>
   <tr><td>Transmission loss</td><td>High at low distribution V</td><td>Very low at high voltage (<i>P<sub>loss</sub>=I²R</i>)</td></tr>
   <tr><td>Typical sources</td><td>Batteries, solar PV, DC dynamos</td><td>Alternators, power grid, inverters</td></tr>
@@ -5099,13 +5120,13 @@ P(`<span class="tag">Reference · Glossary</span>
    ===================================================================== */
 const book=$("#book"),jump=$("#jump"),prev=$("#prev"),next=$("#next"),pageInfo=$("#pageInfo");
 const N=Math.ceil(PAGES.length/2),leaves=[],pageRoots=[];
-let cur=0,spread=window.innerWidth>860,lastT=performance.now();
+let cur=0,spread=window.innerWidth>860,lastT=performance.now(),preferredSection=null;
 
 function layout(){
   spread=window.innerWidth>860;
   book.classList.toggle("single",!spread);
   const pw=Math.min(spread?(window.innerWidth-40)/2:window.innerWidth-22,480);
-  const h=Math.min(window.innerHeight-96,650);
+  const h=Math.max(280,Math.min(window.innerHeight-96,650));
   book.style.setProperty("--pw",pw+"px");
   book.style.setProperty("--w",(spread?pw*2:pw)+"px");
   book.style.setProperty("--h",h+"px");
@@ -5115,7 +5136,7 @@ function layout(){
 function makePage(i){
   const p=PAGES[i],d=document.createElement("div");
   d.className="pg";
-  d.innerHTML=`<div class="in">${p?p.html:""}</div>${i>0?`<div class="num">${i}</div>`:""}${i!==0&&i%2===0?`<span class="wm">Isaac Mwondi Venant</span>`:""}`;
+  d.innerHTML=`<div class="in" tabindex="0" role="region" aria-label="Book page ${i}">${p?p.html:""}</div>${i>0?`<div class="num">${i}</div>`:""}${i!==0&&i%2===0?`<span class="wm">Isaac Mwondi Venant</span>`:""}`;
   $$(d,"table").forEach(t=>{if(!t.parentElement.classList.contains("tbl-wrap")){const w=document.createElement("div");w.className="tbl-wrap";t.parentNode.insertBefore(w,t);w.appendChild(t);}});
   $$(d,".q .opt").forEach(b=>b.onclick=()=>{
     const q=b.closest(".q"),ok=+b.dataset.i===+q.dataset.a;
@@ -5127,6 +5148,21 @@ function makePage(i){
   $$(d,"[data-go]").forEach(b=>b.onclick=()=>goTo(+b.dataset.go));
   pageRoots[i]=d;
   if(p&&p.init)try{p.init(d)}catch(err){console.error("Page init error",i,err)}
+  if(i===1){
+    const sc=d.querySelector(".in");
+    if(sc){
+      /* Use native wheel and touch scrolling inside the first content page. */
+      sc.addEventListener("keydown",e=>{
+        if(["ArrowDown","ArrowUp","PageDown","PageUp","Home","End"," "].includes(e.key))e.stopPropagation();
+      });
+    }
+  }
+  $$(d,"canvas").forEach(c=>{
+    const lab=c.closest(".lab"), labTitle=lab&&lab.querySelector(".lab-head b");
+    const pageTitle=d.querySelector("h2");
+    c.setAttribute("role","img");
+    c.setAttribute("aria-label",(labTitle&&labTitle.textContent.trim())||(pageTitle&&pageTitle.textContent.trim())||"Interactive electrical engineering illustration");
+  });
   return d;
 }
 
@@ -5174,20 +5210,30 @@ function render(){
       if(i!==leafIdx){lf.style.opacity=0;lf.style.visibility="hidden"}
       else{lf.style.transform=`rotateY(${isFront?0:-180}deg)`}
     }
+    lf.classList.toggle("turned",lf.style.transform==="rotateY(-180deg)");
   });
   prev.disabled=cur<=0;
   const vis=visibleIndices();
   next.disabled=vis[vis.length-1]>=PAGES.length-1;
   if(pageInfo)pageInfo.textContent=cur===0?"Cover":vis.length===2?`pp. ${vis[0]}–${vis[1]}`:`p. ${vis[0]}`;
-  // Sync jump dropdown to active section
-  let best=0;
-  for(let k=0;k<SECTIONS.length;k++)if(SECTIONS[k][1]<=cur)best=k;
+  // Sync jump dropdown to the selected front-matter page when both pages
+  // share a desktop spread; otherwise select the section containing cur.
+  let best=-1;
+  if(preferredSection!==null){
+    best=SECTIONS.findIndex(([name,idx])=>idx===preferredSection&&vis.includes(idx));
+    if(best<0)preferredSection=null;
+  }
+  if(best<0){
+    best=0;
+    for(let k=0;k<SECTIONS.length;k++)if(SECTIONS[k][1]<=cur)best=k;
+  }
   jump.selectedIndex=best;
 }
 
 function goTo(p){
   const before=cur;
-  cur=clamp(p,0,PAGES.length-1);
+  preferredSection=clamp(p,0,PAGES.length-1);
+  cur=preferredSection;
   if(spread&&cur>0&&cur%2===0)cur=cur-1;
   render();
   if(cur!==before){
